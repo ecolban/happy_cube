@@ -295,9 +295,11 @@ def test_print_edge():
     Shapes.PRISM_1x1x4,
     Shapes.PRISM_1x1x5,
     Shapes.PRISM_3x3x1, # Not with PadsSkatoy
+    Shapes.SPIRAL, # Not with PadsSkatoy
     Shapes.THREE_D_CORNER,
     Shapes.THREE_D_CROSS, # Not with PadsSkatoy
     Shapes.THREE_STEPS,
+    Shapes.TOWER,
     Shapes.T_SHAPE,
     Shapes.W_SHAPE,
     Shapes.X_SHAPE,

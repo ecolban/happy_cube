@@ -8,7 +8,7 @@ from typing import ParamSpec, TypeVar
 from rust_dlx_lib import DlxSolver
 # from py_dlx_solver import DlxSolver
 
-from pads import PadsBase, PadsDublin
+from pads import PadsBase, PadsDublin, PadsEdges
 from shapes import Shapes
 from time_guard import time_guard
 
@@ -110,7 +110,7 @@ def get_shape_slots(
     for tile1, neighbors in enumerate(tiles):
         for edge1, tile2 in enumerate(neighbors):
             if tile2 > tile1:
-                edge2 = next(i for i, v in enumerate(tiles[tile2]) if v == tile1)
+                edge2 = next((i for i, v in enumerate(tiles[tile2]) if v == tile1), None)
                 for i in range(5):
                     slot1 = 16 * tile1 + (4 * edge1 + i) % 16
                     slot2 = 16 * tile2 + (4 * edge2 + 4 - i) % 16
@@ -339,15 +339,17 @@ def print_solution(solution):
 
 
 if __name__ == '__main__':
-    import cProfile
-    from pstats import SortKey
+    # import cProfile
+    # from pstats import SortKey
 
 
     def main() -> None:
-        pieces = [(pad, i) for pad in PadsDublin if pad != PadsDublin.PURPLE for i in range(1, 7)]
-        shape = Shapes.THREE_D_CORNER.value
-        solution = next(solve(shape, pieces))
-        print(solution)
+        pieces = [(pad, i) for pad in PadsDublin for i in range(1, 7)] + [(PadsEdges.YELLOW, i) for i in range(1, 7)]
+        hints =[(i, PadsEdges.YELLOW, i + 1, 'R0') for i in range(6)]
+        shape = Shapes.PRISM_3x2x2.value
+        solution = next(solve(shape, pieces, hints=hints))
+        print_solution(solution)
 
 
-    cProfile.run('main()', sort=SortKey.CUMULATIVE)
+    # cProfile.run('main()', sort=SortKey.CUMULATIVE)
+    main()

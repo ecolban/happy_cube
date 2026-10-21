@@ -1,8 +1,8 @@
 from string import ascii_lowercase
 from time import perf_counter
 
-# from py_dlx_solver import DlxSolver
-from rust_dlx_lib import DlxSolver
+from py_dlx_solver import DlxSolver
+# from rust_dlx_lib import DlxSolver
 
 from words import ALLOWED_WORDS
 
