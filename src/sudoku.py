@@ -33,7 +33,7 @@ def solve_sudoku(clues: list[int] | None = None) -> Iterator[list[int]]:
     iff the solution assigned d to cell (r, c).
     """
 
-    return DlxSolver(create_matrix(), clues)
+    return DlxSolver(create_matrix(), clues=clues)
 
 
 def difficulty(clues: list[int]) -> int:

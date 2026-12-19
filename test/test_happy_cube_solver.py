@@ -320,9 +320,7 @@ def test_cube_2x2x2_w_2_inverted_vertices():
     shape = Shapes.CUBE_2x2x2_WITH_TWO_INVERTED_VERTICES.value
     tack_stitches = [(8 * 16 + 0, 19 * 16 + 4)]
     solutions = solve(shape, pieces, tack_stitches=tack_stitches)
-    solution_set = {
-        tuple(next(solutions)) for _ in range(100)
-    }
+    solution_set = {tuple(next(solutions)) for _ in range(100)}
     assert len(solution_set) == 100
     for solution in solution_set:
         errors = check_solution(shape, pieces, [], solution=solution, tack_stitches=tack_stitches)

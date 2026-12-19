@@ -44,7 +44,6 @@ class Orientations(Enum):
         return Orientations((sign, (self._offset - sign * k * 4) % 16))
 
 
-
 @cache
 def get_edge(pad: PadsBase, index: int) -> list[int]:
     """Returns the edge of the piece with given index of given pad"""
@@ -91,21 +90,26 @@ def get_shape_slots(
     tiles: list[tuple[int, int, int, int]],
     tack_stitches: list[tuple[int, int]] | None = None,
 ) -> list[int]:
+    """
+    Returns a list of length 16 * len(tiles). The 16 slots of tile n are in this list's slice [16 * n: 16 * (n + 1)]
+    Consecutive values starting at 0 are assigned to the tile slots such that the same value is assigned to two slots
+    iff they overlap.
+    """
     num_tiles = len(tiles)
-    res = list(range(num_tiles * 16))
+    slots_ = list(range(num_tiles * 16))
 
     def find(i: int) -> int:
-        if res[i] == i:
+        if slots_[i] == i:
             return i
-        root = find(res[i])
-        res[i] = root
+        root = find(slots_[i])
+        slots_[i] = root
         return root
 
     def union(i: int, j: int) -> None:
         i = find(i)
         j = find(j)
         if i != j:
-            res[i] = j
+            slots_[i] = j
 
     for tile1, neighbors in enumerate(tiles):
         for edge1, tile2 in enumerate(neighbors):
@@ -119,10 +123,14 @@ def get_shape_slots(
         for s1, s2 in tack_stitches:
             union(s1, s2)
 
-    for i in range(len(res)):
+    # Ensure all parents are roots
+    for i in range(len(slots_)):
         find(i)
 
-    return res
+    # Ensure consecutive numbering starting at 0
+    renumber = {n: i for i, n in enumerate(set(slots_))}
+
+    return [renumber[n] for n in slots_]
 
 
 def filter_pieces(
@@ -231,8 +239,7 @@ class Problem:
         self._row_mapping: dict[PieceAssignment, int] = {}
         pieces = [p for p in self._pieces]
         shuffle(pieces)
-        slot_map = {j: i for i, j in enumerate(set(self._slots))}
-        slots_len = len(slot_map.values())
+        slots_len = max(self._slots) + 1
         row_index = 0
         row_len = slots_len + len(self._pieces)
         for tile in range(self._num_tiles):
@@ -246,7 +253,7 @@ class Problem:
                 for orientation in Orientations:
                     if hint is not None and orientation.name != hint_orientation:
                         continue
-                    row = self._make_row(row_len, slot_map, tile, orientation.apply_to(edge), piece_column)
+                    row = self._make_row(row_len, tile, orientation.apply_to(edge), piece_column)
                     if row in rows_for_piece:
                         continue
                     rows_for_piece.add(row)
@@ -256,11 +263,11 @@ class Problem:
         self._shuffle_rows()
         self._clues = [self._row_mapping[hint] for hint in self._hints]
 
-    def _make_row(self, row_len, slot_map, tile, edge, piece_column):
+    def _make_row(self, row_len, tile, edge, piece_column):
         row = [0] * row_len
         for i, cubit in enumerate(edge):
             if cubit == 1:
-                row[slot_map[self._slots[tile * 16 + i]]] = 1
+                row[self._slots[tile * 16 + i]] = 1
         row[piece_column] = 1
         return tuple(row)
 
@@ -317,7 +324,6 @@ def solve_one(
     hints: list[HintSpec] | None = None,
     tack_stitches: list | None = None,
 ) -> SolutionSpec:
-
     @time_guard()
     def _solve_one():
         return next(solve(shape, pieces, hints, tack_stitches))
@@ -342,13 +348,25 @@ if __name__ == '__main__':
     # import cProfile
     # from pstats import SortKey
 
+    def count(pieces, color):
+        return tuple(sorted(n for p, n in pieces if p.name == color))
+
 
     def main() -> None:
-        pieces = [(pad, i) for pad in PadsDublin for i in range(1, 7)] + [(PadsEdges.YELLOW, i) for i in range(1, 7)]
-        hints =[(i, PadsEdges.YELLOW, i + 1, 'R0') for i in range(6)]
+        pieces = [(pad, i) for pad in PadsDublin for i in range(2, 7)] + [(PadsEdges.YELLOW, i) for i in range(1, 7)]
+        hints = [(i, PadsEdges.YELLOW, i + 1, 'R0') for i in range(6)]
+        hint_pieces = [(PadsEdges.YELLOW, i) for i in range(1, 7)]
         shape = Shapes.PRISM_3x2x2.value
-        solution = next(solve(shape, pieces, hints=hints))
-        print_solution(solution)
+        piece_subsets = filter_pieces(shape, pieces, hints)
+        pieces_set = set()
+
+
+        for piece_subset in piece_subsets:
+            solution = next((solve(shape, list(piece_subset) + hint_pieces, hints=hints)), None)
+            if solution:
+                pieces_set.add(tuple(count(piece_subset, color) for color in ('BLUE', 'RED', 'YELLOW', 'GREEN', 'PURPLE', 'PINK')))
+        for p in pieces_set:
+            print(p)
 
 
     # cProfile.run('main()', sort=SortKey.CUMULATIVE)

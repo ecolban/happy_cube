@@ -13,6 +13,7 @@ class Node(object):
         self.row_idx = row_idx
 
     def row_iterator(self, reverse=False):
+        """Iterates through all the nodes in self's row, excluding self."""
         start_node = self
         node = self.left if reverse else self.right
         while node != start_node:
@@ -20,7 +21,7 @@ class Node(object):
             node = node.left if reverse else node.right
 
     def column_iterator(self, reverse=False):
-        """Iterates through all the nodes in a column."""
+        """Iterates through all the nodes in self's column, excluding self."""
         start_node = self
         node = self.up if reverse else self.down
         while node != start_node:
@@ -29,9 +30,17 @@ class Node(object):
 
 
 class ColumnHead(Node):
-    def __init__(self, left, right):
+    def __init__(self, left: Node | None, right: Node | None):
         super().__init__(self, self, left, right)
-        self.size = 0
+        self._size = 0
+
+    @property
+    def size(self):
+        return self._size
+
+    @size.setter
+    def size(self, value):
+        self._size = value
 
 
 class Head(Node):
@@ -44,22 +53,29 @@ Solution = list[int]  # a list of the indices of the selected rows
 
 class DlxSolver(Iterable[Solution]):
 
-    def __init__(self, rows: list[list[int]], clues: Iterable[int] | None = None):
+    def __init__(self, rows: list[list[int]], secondary: list[int] | None = None, clues: Iterable[int] | None = None):
         super().__init__()
+        if secondary is None:
+            secondary = []
         if clues is None:
             clues = []
         self._clues = clues
         # Add column headers
-        head = Head()
-        left_node = head
         column_heads: list[ColumnHead] = []
-        for _ in range(len(rows[0])):
-            node = ColumnHead(left=left_node, right=None)
-            left_node.right = node
-            left_node = node
+        for i in range(len(rows[0])):
+            node = ColumnHead(left=None, right=None)
+            node.left = node
+            node.right = node
             column_heads.append(node)
-        left_node.right = head
-        head.left = left_node
+        # link primary, non-clue column headers, i.e., selectable column headers
+        left = head = Head()
+        for i, node in enumerate(column_heads):
+            if i not in secondary:
+                node.left = left
+                left.right = node
+                left  = node
+        left.right = head
+        head.left = left
         # Add rows
         for row_idx, row in enumerate(rows):
             first_node = left_node = None
@@ -110,16 +126,17 @@ class DlxSolver(Iterable[Solution]):
                     return node
         raise IndexError
 
-    def _gen_solutions(self):
-        solution = []
-        for node in (self._node_by_idx(i) for i in self._clues):
+    def cover_clues(self, clue_nodes):
+        for node in clue_nodes:
             self._cover(node.column)
-            solution.append(node)
             for j in node.row_iterator():
                 self._cover(j.column)
 
-        def search():
+    def _gen_solutions(self):
+        solution = [self._node_by_idx(i) for i in self._clues]
+        self.cover_clues(solution)
 
+        def search():
             try:
                 selected_column = min((c for c in self._head.row_iterator()), key=lambda c: c.size)
             except ValueError:

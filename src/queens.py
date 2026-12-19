@@ -2,8 +2,6 @@ from time import perf_counter
 
 import click
 from rust_dlx_lib import DlxSolver
-
-
 # from py_dlx_solver import DlxSolver
 
 
@@ -13,31 +11,25 @@ def create_matrix(n):
     # diagonal constraints resulting in 6 * n - 2 columns
     offsets = (0, n, 2 * n, 4 * n - 1)
     num_columns = 6 * n - 2
-    # Dummy rows for diagonal columns, which are secondary
-    for c in range(offsets[2], num_columns):
-        row = [1 if j == c else 0 for j in range(num_columns)]
-        matrix.append(row)
-    # For each placement of a queen in row r and column c, add a regular row
     for r in range(n):
         for c in range(n):
             row = [0] * num_columns
-            for j in range(num_columns):
-                row[offsets[0] + r] = 1  # row constraints
-                row[offsets[1] + c] = 1  # column constraints
-                row[offsets[2] + r + c] = 1  # first diagonal constraints
-                row[offsets[3] + r - c + n - 1] = 1  # second diagonal constraint
+            row[offsets[0] + r] = 1  # row constraints
+            row[offsets[1] + c] = 1  # column constraints
+            row[offsets[2] + r + c] = 1  # first diagonal constraints
+            row[offsets[3] + r - c + n - 1] = 1  # second diagonal constraint
             matrix.append(row)
 
-    return matrix
+    # diagonal constraints are secondary
+    secondary = list(range(2 * n, num_columns))
+    return matrix, secondary
 
 
 def get_queens(solution, n):
-    dummy_rows = 4 * n - 2  # number of dummy rows
     res = [0] * n
     for i in solution:
-        if i >= dummy_rows:
-            r, c = divmod(i - dummy_rows, n)
-            res[r] = c
+        r, c = divmod(i, n)
+        res[r] = c
     return res
 
 
@@ -81,7 +73,8 @@ def get_symmetric(solution, f, n):
 
 
 def solve(n):
-    solver = DlxSolver(create_matrix(n), [])
+    matrix, secondary = create_matrix(n)
+    solver = DlxSolver(matrix, secondary=secondary, clues=[])
     for solution in solver:
         queens = get_queens(solution, n)
         if not any(get_symmetric(queens, f, n) < queens for f in SYMMETRIES):
